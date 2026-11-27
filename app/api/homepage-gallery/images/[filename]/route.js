@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
 import { connection, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { authorize } from "@/lib/session";
-import { getShopImagePath } from "@/lib/shops";
+import { getStoredShopImage } from "@/lib/shops";
 
 export const runtime = "nodejs";
 
@@ -12,13 +11,6 @@ export async function GET(_request, context) {
   if (response) return response;
 
   const { filename } = await context.params;
-  let imagePath;
-  try {
-    imagePath = getShopImagePath(filename);
-  } catch {
-    return NextResponse.json({ message: "ไม่พบรูปภาพนี้" }, { status: 404 });
-  }
-
   try {
     const [images] = await getDb().execute(
       `SELECT image_content_type AS contentType
@@ -32,19 +24,20 @@ export async function GET(_request, context) {
       return NextResponse.json({ message: "ไม่พบรูปภาพนี้" }, { status: 404 });
     }
 
-    const bytes = await readFile(imagePath);
-    return new Response(bytes, {
+    const storedImage = await getStoredShopImage(filename);
+    if (!storedImage || storedImage.blob.contentType !== image.contentType) {
+      return NextResponse.json({ message: "ไม่พบรูปภาพนี้" }, { status: 404 });
+    }
+
+    return new Response(storedImage.stream, {
       headers: {
         "Content-Type": image.contentType,
-        "Content-Length": String(bytes.length),
+        "Content-Length": String(storedImage.blob.size),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {
-    if (error.code === "ENOENT") {
-      return NextResponse.json({ message: "ไม่พบไฟล์รูปภาพบนเซิร์ฟเวอร์" }, { status: 404 });
-    }
     console.error("Unable to load homepage gallery image", error);
     return NextResponse.json({ message: "ไม่สามารถโหลดรูปภาพได้" }, { status: 500 });
   }

@@ -32,6 +32,13 @@ const emptyProfile = {
   longitude: "",
 };
 
+const imageContentTypes = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
 function profileFrom(source) {
   if (!source) return emptyProfile;
   return {
@@ -236,13 +243,38 @@ export default function ShopExperience({ userRole }) {
     setError("");
     setNotice("");
 
+    const uploadedImageNames = [];
     try {
+      for (const image of newImages) {
+        const extension = image.name.split(".").pop()?.toLowerCase() || "";
+        const contentType = image.type || imageContentTypes[extension];
+        const uploadUrlResponse = await fetch("/api/shops/mine/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contentType, fileSize: image.size }),
+        });
+        const uploadDetails = await uploadUrlResponse.json();
+        if (!uploadUrlResponse.ok) {
+          throw new Error(uploadDetails.message || "เตรียมอัปโหลดรูปไม่สำเร็จ");
+        }
+
+        uploadedImageNames.push(uploadDetails.fileName);
+        const uploadResponse = await fetch(uploadDetails.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: image,
+        });
+        if (!uploadResponse.ok) {
+          throw new Error(`อัปโหลดรูปไม่สำเร็จ (${uploadResponse.status})`);
+        }
+      }
+
       const formData = new FormData();
       for (const [key, value] of Object.entries(profile)) {
         formData.append(key, value);
       }
       formData.append("retainedImageIds", JSON.stringify(retainedImages.map((image) => image.id)));
-      for (const image of newImages) formData.append("images", image);
+      formData.append("uploadedImageNames", JSON.stringify(uploadedImageNames));
 
       const response = await fetch("/api/shops/mine", { method: "POST", body: formData });
       const result = await response.json();
@@ -252,6 +284,20 @@ export default function ShopExperience({ userRole }) {
     } catch (submitError) {
       console.error("Unable to submit shop details", submitError);
       setError(submitError.message || "ส่งข้อมูลร้านค้าไม่สำเร็จ");
+      if (uploadedImageNames.length) {
+        try {
+          const cleanupResponse = await fetch("/api/shops/mine/upload", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fileNames: uploadedImageNames }),
+          });
+          if (!cleanupResponse.ok) {
+            throw new Error(`Image cleanup failed (${cleanupResponse.status})`);
+          }
+        } catch (cleanupError) {
+          console.error("Unable to clean up unsubmitted shop images", cleanupError);
+        }
+      }
     } finally {
       setSaving(false);
     }

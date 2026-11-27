@@ -5,6 +5,7 @@ import {
   MAX_SHOP_IMAGES,
   MAX_SHOP_IMAGE_SIZE,
   MAX_SHOP_UPLOAD_SIZE,
+  inspectUploadedShopImages,
   prepareShopImages,
   removeStoredShopImages,
   savePreparedShopImages,
@@ -78,6 +79,23 @@ function parseRetainedImageIds(value) {
     return null;
   }
   return ids;
+}
+
+function parseUploadedImageNames(value) {
+  let fileNames;
+  try {
+    fileNames = JSON.parse(value || "[]");
+  } catch {
+    return null;
+  }
+  if (
+    !Array.isArray(fileNames) ||
+    fileNames.some((fileName) => typeof fileName !== "string" || !fileName) ||
+    new Set(fileNames).size !== fileNames.length
+  ) {
+    return null;
+  }
+  return fileNames;
 }
 
 function presentImages(images) {
@@ -175,12 +193,14 @@ export async function POST(request) {
 
   const profile = parseProfile(formData);
   const retainedImageIds = parseRetainedImageIds(getText(formData, "retainedImageIds"));
+  const uploadedImageNames = parseUploadedImageNames(getText(formData, "uploadedImageNames"));
   const uploadEntries = formData.getAll("images");
   if (
     !profile ||
     !retainedImageIds ||
+    !uploadedImageNames ||
     uploadEntries.some((entry) => typeof entry === "string") ||
-    uploadEntries.length + retainedImageIds.length > MAX_SHOP_IMAGES ||
+    uploadEntries.length + uploadedImageNames.length + retainedImageIds.length > MAX_SHOP_IMAGES ||
     uploadEntries.some((file) => file.size > MAX_SHOP_IMAGE_SIZE)
   ) {
     return NextResponse.json(
@@ -190,8 +210,10 @@ export async function POST(request) {
   }
 
   let preparedImages;
+  let uploadedImages;
   try {
     preparedImages = await prepareShopImages(uploadEntries);
+    uploadedImages = await inspectUploadedShopImages(uploadedImageNames, user.id);
   } catch (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
@@ -275,6 +297,7 @@ export async function POST(request) {
     savedImages = await savePreparedShopImages(preparedImages);
     const applicationImages = [
       ...retainedImages,
+      ...uploadedImages,
       ...savedImages.map((image) => ({
         fileName: image.fileName,
         contentType: image.contentType,

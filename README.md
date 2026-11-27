@@ -20,7 +20,8 @@ RouteCraft คือเว็บไซต์สำหรับวางแผน
 ฐานข้อมูลเดิมให้อัปเดต role ด้วย `database/migrate-student-to-member.sql` ก่อนใช้งาน โดยข้อมูลบัญชีและรหัสผ่านเดิมจะยังคงอยู่
 ข้อมูลสถานที่ตั้งต้นและสถานที่ที่ Admin เพิ่มจัดเก็บใน `places`; ข้อมูลร้านที่อนุมัติจัดเก็บแยกใน `shops` บน MySQL/TiDB
 คำขอและรูปภาพร้านเก็บในตาราง `shop_applications`, `shop_images` และ `shop_application_images`; อัปโหลดได้สูงสุด 10 ภาพต่อคำขอ (JPEG/PNG/WebP ไม่เกิน 5 MB ต่อภาพ)
-ข้อมูล Carousel จัดเก็บใน `destination_carousel_slides`; รูปที่ Staff อัปโหลดเก็บใน `data/shop-images` บนเครื่องเซิร์ฟเวอร์ ส่วน TiDB เก็บ metadata และชื่อไฟล์ ควรใช้ persistent disk เมื่อนำระบบขึ้น production
+รูปภาพร้านค้า Carousel และภาพหน้าหลักจัดเก็บใน Vercel Blob แบบ Private ส่วน MySQL/TiDB เก็บ metadata และชื่อไฟล์ โดยรูปคำขอร้านค้าอัปโหลดจากเบราว์เซอร์ตรงไป Blob เพื่อรองรับข้อจำกัด request body ของ Vercel Functions
+ก่อนใช้งาน production ให้สร้าง Vercel Blob store แบบ Private และเชื่อมต่อกับโปรเจกต์ในทุก environment ที่ต้องการใช้; สำหรับ local development ให้เชื่อม Development environment และรัน `vercel env pull`
 
 ---
 
