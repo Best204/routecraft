@@ -3,20 +3,31 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "node scripts/prebuild.js && next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:migrate:places": "node scripts/migrate-routecraft-places.mjs",
+    "db:migrate:analytics": "node scripts/migrate-routecraft-analytics.mjs",
+    "db:migrate:shops": "node scripts/migrate-shops.mjs",
+    "db:migrate:staff-carousel": "node scripts/migrate-staff-carousel.mjs",
+    "db:migrate:homepage-gallery": "node scripts/migrate-homepage-gallery.mjs",
+    "db:migrate:place-reviews": "node scripts/migrate-place-reviews.mjs"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.14",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.75.0",
+    "mysql2": "^3.24.6",
+    "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4"
   }
 }
